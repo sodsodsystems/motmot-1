@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Josefin+Sans:wght@100;300;400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #0a0614;
+    font-family: 'Josefin Sans', sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  /* Quiz Styles */
+  #quiz-container {
+    position: relative;
+    z-index: 100;
+    width: 100%;
+    max-width: 450px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 1s ease, transform 1s ease;
+  }
+
+  .quiz-card {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(15px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    padding: 40px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    animation: cardEntry 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes cardEntry {
+    from { opacity: 0; transform: translateY(30px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .quiz-question {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    color: #f0e6ff;
+    margin-bottom: 24px;
+    line-height: 1.3;
+  }
+
+  .quiz-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #fff;
+    font-family: 'Josefin Sans', sans-serif;
+    font-size: 16px;
+    margin-bottom: 20px;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+
+  .quiz-input:focus {
+    border-color: rgba(200, 170, 255, 0.6);
+  }
+
+  .quiz-button {
+    background: linear-gradient(135deg, #e8c97a, #c4954a);
+    border: none;
+    border-radius: 12px;
+    padding: 12px 32px;
+    color: #2a1b0a;
+    font-family: 'Josefin Sans', sans-serif;
+    font-weight: 400;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    margin: 5px;
+  }
+
+  .quiz-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(196, 149, 74, 0.4);
+  }
+
+  .quiz-button:active {
+    transform: translateY(0);
+  }
+
+  .error-msg {
+    color: #ff6b6b;
+    font-size: 14px;
+    margin-top: -10px;
+    margin-bottom: 15px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .shake {
+    animation: shake 0.5s ease-in-out;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+
+  /* Main Scene Styles */
+  .scene {
+    position: relative;
+    z-index: 10;
+    display: none; /* Initially Hidden */
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 40px 20px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 2s ease;
+  }
+
+  .moon {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f5e8d0, #e8c97a 40%, #c4954a 80%, #9b6e30);
+    box-shadow: 0 0 40px 10px rgba(220, 190, 100, 0.25), 0 0 80px 30px rgba(180, 140, 60, 0.1);
+    position: relative;
+    margin-bottom: 36px;
+    animation: moonFloat 5s ease-in-out infinite;
+  }
+
+  .moon::before {
+    content: '';
+    position: absolute;
+    top: 12px; left: 18px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: rgba(150, 100, 40, 0.3);
+  }
+
+  .moon::after {
+    content: '';
+    position: absolute;
+    top: 42px; left: 10px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: rgba(150, 100, 40, 0.2);
+  }
+
+  @keyframes moonFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .label-top {
+    font-family: 'Josefin Sans', sans-serif;
+    font-weight: 100;
+    font-size: 11px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: rgba(200, 170, 255, 0.6);
+    margin-bottom: 10px;
+  }
+
+  .count-display {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(52px, 12vw, 88px);
+    color: #e8d5ff;
+    line-height: 1;
+    letter-spacing: -2px;
+    text-shadow: 0 0 60px rgba(180, 130, 255, 0.4);
+  }
+
+  .count-unit {
+    font-family: 'Josefin Sans', sans-serif;
+    font-weight: 100;
+    font-size: 14px;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    color: rgba(200, 170, 255, 0.7);
+    margin-top: 6px;
+    margin-bottom: 32px;
+  }
+
+  .divider {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, transparent, rgba(200, 170, 255, 0.4), transparent);
+    margin: 0 auto 32px;
+  }
+
+  .name {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(28px, 7vw, 48px);
+    color: #f0e6ff;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+
+  .message {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(14px, 3.5vw, 18px);
+    color: rgba(220, 200, 255, 0.75);
+    max-width: 380px;
+    line-height: 1.8;
+    margin-bottom: 40px;
+  }
+
+  .hearts-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 40px;
+  }
+
+  .heart {
+    font-size: 14px;
+    color: rgba(200, 150, 255, 0.7);
+    animation: heartPulse 2.5s ease-in-out infinite;
+  }
+
+  .heart:nth-child(2) { animation-delay: 0.3s; color: rgba(180, 120, 255, 0.6); }
+  .heart:nth-child(3) { animation-delay: 0.6s; color: rgba(220, 170, 255, 0.8); }
+
+  @keyframes heartPulse {
+    0%, 100% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.25); opacity: 1; }
+  }
+
+  .tag-line {
+    font-family: 'Josefin Sans', sans-serif;
+    font-weight: 100;
+    font-size: 10px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: rgba(180, 150, 255, 0.4);
+  }
+
+  .counter-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .stars-accent {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .star-line {
+    width: 40px;
+    height: 0.5px;
+    background: linear-gradient(to right, transparent, rgba(200, 170, 255, 0.4));
+  }
+
+  .star-line.right {
+    background: linear-gradient(to left, transparent, rgba(200, 170, 255, 0.4));
+  }
+
+  .star-dot {
+    color: rgba(220, 190, 255, 0.7);
+    font-size: 12px;
+    letter-spacing: 4px;
+  }
+
+  /* Fade transitions */
+  .fade-in {
+    opacity: 1 !important;
+  }
+
+  /* Entry animations for celebration content */
+  .scene-active .label-top { animation: fadeIn 1.5s ease forwards; }
+  .scene-active .count-display { animation: fadeIn 1.8s ease forwards; }
+  .scene-active .count-unit { animation: fadeIn 2s ease forwards; }
+  .scene-active .divider { animation: fadeIn 2.2s ease forwards; }
+  .scene-active .name { animation: fadeIn 2.4s ease forwards; }
+  .scene-active .message { animation: fadeIn 2.6s ease forwards; }
+  .scene-active .hearts-row { animation: fadeIn 2.8s ease forwards; }
+  .scene-active .tag-line { animation: fadeIn 3s ease forwards; }
+  .scene-active .counter-block { animation: fadeIn 2s ease forwards; }
+  .scene-active .stars-accent { animation: fadeIn 2.2s ease forwards; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="quiz-container">
+  <div class="quiz-card" id="quiz-card">
+    <div id="quiz-content">
+      <!-- Dynamic Quiz Content -->
+    </div>
+    <div class="error-msg" id="error-msg">That's not it yet... try again!</div>
+  </div>
+</div>
+
+<div class="scene" id="main-content">
+  <div class="moon"></div>
+
+  <div class="label-top">our little forever</div>
+
+  <div class="counter-block">
+    <div class="count-display" id="monthCount">—</div>
+    <div class="count-unit">months together</div>
+  </div>
+
+  <div class="stars-accent">
+    <div class="star-line"></div>
+    <div class="star-dot">✦ ✦ ✦</div>
+    <div class="star-line right"></div>
+  </div>
+
+  <div class="name">para sa akin, Asawa</div>
+
+  <div class="message">
+    I am not perfect but I will always be imperfectly imperfect with you. 🌙
+  </div>
+
+  <div class="hearts-row">
+    <span class="heart">♡</span>
+    <span class="heart">♡</span>
+    <span class="heart">♡</span>
+  </div>
+
+  <div class="tag-line">with all my love &nbsp;·&nbsp; June 2, <span id="yearDisplay"></span></div>
+</div>
+
+<script>
+// --- Background Animation Logic ---
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const stars = [];
+for (let i = 0; i < 220; i++) {
+  stars.push({
+    x: Math.random(),
+    y: Math.random(),
+    r: Math.random() * 1.4 + 0.2,
+    alpha: Math.random() * 0.7 + 0.2,
+    speed: Math.random() * 0.004 + 0.001,
+    phase: Math.random() * Math.PI * 2
+  });
+}
+
+const shootingStars = [];
+function spawnShooting() {
+  shootingStars.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height * 0.5,
+    len: Math.random() * 80 + 60,
+    speed: Math.random() * 8 + 6,
+    alpha: 1,
+    angle: Math.PI / 5
+  });
+}
+setInterval(spawnShooting, 3800);
+
+function drawBg() {
+  const grd = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grd.addColorStop(0, '#07030f');
+  grd.addColorStop(0.5, '#0d0720');
+  grd.addColorStop(1, '#130a2a');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+let frame = 0;
+function animate() {
+  drawBg();
+  frame++;
+
+  stars.forEach(s => {
+    const pulse = Math.sin(s.phase + frame * s.speed) * 0.35 + 0.65;
+    ctx.beginPath();
+    ctx.arc(s.x * canvas.width, s.y * canvas.height, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(220, 200, 255, ${s.alpha * pulse})`;
+    ctx.fill();
+  });
+
+  for (let i = shootingStars.length - 1; i >= 0; i--) {
+    const ss = shootingStars[i];
+    ctx.beginPath();
+    ctx.moveTo(ss.x, ss.y);
+    ctx.lineTo(ss.x - Math.cos(ss.angle) * ss.len, ss.y - Math.sin(ss.angle) * ss.len);
+    ctx.strokeStyle = `rgba(230, 210, 255, ${ss.alpha})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ss.x += Math.cos(ss.angle) * ss.speed;
+    ss.y += Math.sin(ss.angle) * ss.speed;
+    ss.alpha -= 0.018;
+    if (ss.alpha <= 0) shootingStars.splice(i, 1);
+  }
+
+  requestAnimationFrame(animate);
+}
+animate();
+
+// --- Quiz Logic ---
+const questions = [
+  {
+    text: "When did we become official?",
+    type: "input",
+    correct: ["May 2, 2026", "05/02/2026", "May 2 2026"],
+    placeholder: "Month Day, Year"
+  },
+  {
+    text: "Do you love me?",
+    type: "buttons",
+    options: ["Yes", "Yes"],
+    correct: ["Yes"]
+  },
+  {
+    text: "Why me?",
+    type: "textarea",
+    placeholder: "Tell me why...",
+    buttonText: "Submit"
+  },
+  {
+    text: "Are you sure?",
+    type: "buttons",
+    options: ["Yes."],
+    correct: ["Yes."]
+  },
+  {
+    text: "The moon looks beautiful tonight.",
+    type: "buttons",
+    options: ["I love you."],
+    correct: ["I love you."]
+  }
+];
+
+let currentQuestionIndex = 0;
+const quizContent = document.getElementById('quiz-content');
+const quizCard = document.getElementById('quiz-card');
+const errorMsg = document.getElementById('error-msg');
+
+let collectedAnswers = {};
+
+function renderQuestion() {
+  const q = questions[currentQuestionIndex];
+  errorMsg.style.opacity = 0;
+  
+  // Animation for switching questions
+  quizCard.style.animation = 'none';
+  quizCard.offsetHeight; // trigger reflow
+  quizCard.style.animation = 'cardEntry 0.5s ease-out forwards';
+
+  let html = `<div class="quiz-question">${q.text}</div>`;
+  
+  if (q.type === "input") {
+    html += `<input type="text" id="answer-input" class="quiz-input" placeholder="${q.placeholder}" autocomplete="off">`;
+    html += `<button class="quiz-button" id="next-btn">Next</button>`;
+  } else if (q.type === "buttons") {
+    html += `<div style="display: flex; justify-content: center; flex-wrap: wrap;">`;
+    q.options.forEach(opt => {
+      html += `<button class="quiz-button btn-opt" data-value="${opt}">${opt}</button>`;
+    });
+    html += `</div>`;
+  } else if (q.type === "textarea") {
+    html += `<textarea id="answer-textarea" class="quiz-input" style="height: 100px; resize: none;" placeholder="${q.placeholder}"></textarea>`;
+    html += `<button class="quiz-button" id="submit-btn">${q.buttonText}</button>`;
+  }
+  
+  quizContent.innerHTML = html;
+
+  // Add event listeners
+  if (q.type === "input") {
+    document.getElementById('next-btn').onclick = () => checkAnswer();
+    document.getElementById('answer-input').onkeypress = (e) => { if(e.key === 'Enter') checkAnswer(); };
+  } else if (q.type === "buttons") {
+    document.querySelectorAll('.btn-opt').forEach(btn => {
+      btn.onclick = () => checkAnswer(btn.getAttribute('data-value'));
+    });
+  } else if (q.type === "textarea") {
+    document.getElementById('submit-btn').onclick = () => checkAnswer();
+  }
+
+  // Focus input if exists
+  const input = document.getElementById('answer-input');
+  if (input) input.focus();
+}
+
+function checkAnswer(btnValue) {
+  const q = questions[currentQuestionIndex];
+  let answer = "";
+  
+  if (q.type === "input") {
+    answer = document.getElementById('answer-input').value.trim();
+  } else if (q.type === "buttons") {
+    answer = btnValue;
+  } else if (q.type === "textarea") {
+    answer = document.getElementById('answer-textarea').value.trim();
+    if (!answer) {
+      showError();
+      return;
+    }
+  }
+
+  // Validation
+  let isCorrect = false;
+  if (q.correct) {
+    isCorrect = q.correct.some(c => c.toLowerCase() === answer.toLowerCase());
+  } else if (q.type === "textarea") {
+    isCorrect = true; // Any non-empty answer is fine
+    collectedAnswers['why_me'] = answer;
+    console.log("Partner's answer to Q3:", answer);
+  }
+
+  if (isCorrect) {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < questions.length) {
+      renderQuestion();
+    } else {
+      revealMainContent();
+    }
+  } else {
+    showError();
+  }
+}
+
+function showError() {
+  errorMsg.style.opacity = 1;
+  quizCard.classList.add('shake');
+  setTimeout(() => quizCard.classList.remove('shake'), 500);
+}
+
+function revealMainContent() {
+  const quizContainer = document.getElementById('quiz-container');
+  const mainContent = document.getElementById('main-content');
+  
+  quizContainer.style.opacity = 0;
+  quizContainer.style.transform = 'scale(0.9)';
+  
+  setTimeout(() => {
+    quizContainer.style.display = 'none';
+    mainContent.style.display = 'flex';
+    updateCounter();
+    
+    setTimeout(() => {
+      mainContent.classList.add('fade-in');
+      mainContent.classList.add('scene-active');
+    }, 100);
+  }, 1000);
+}
+
+function updateCounter() {
+  const startDate = new Date(2026, 4, 2); // May 2, 2026
+  const today = new Date();
+  const months = (today.getFullYear() - startDate.getFullYear()) * 12 + (today.getMonth() - startDate.getMonth());
+  document.getElementById('monthCount').textContent = months <= 1 ? '01' : (months < 10 ? '0' + months : months);
+  document.getElementById('yearDisplay').textContent = new Date(2026, 5, 2).getFullYear();
+}
+
+// Initial render
+renderQuestion();
+</script>
+</body>
+</html>
